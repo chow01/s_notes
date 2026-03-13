@@ -2,7 +2,7 @@
   "name": "Scripture Notes",
   "short_name": "Scripture",
   "description": "Personal Bible study notes for every book and chapter",
-  "start_url": "/",
+  "start_url": "/s_notes",
   "display": "standalone",
   "background_color": "#1a1410",
   "theme_color": "#c9a84c",
