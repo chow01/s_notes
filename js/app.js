@@ -355,20 +355,75 @@ async function exportCSV() {
   a.click();
 }
 
+function parseCSV(text) {
+  const results = [];
+  let i = 0;
+  const len = text.length;
+
+  function parseField() {
+    if (text[i] === '"') {
+      i++; // skip opening quote
+      let val = '';
+      while (i < len) {
+        if (text[i] === '"' && text[i + 1] === '"') { val += '"'; i += 2; }
+        else if (text[i] === '"') { i++; break; } // closing quote
+        else { val += text[i++]; }
+      }
+      return val;
+    } else {
+      let val = '';
+      while (i < len && text[i] !== ',' && text[i] !== '\n' && text[i] !== '\r') val += text[i++];
+      return val;
+    }
+  }
+
+  function parseLine() {
+    const fields = [];
+    while (i < len && text[i] !== '\n' && text[i] !== '\r') {
+      fields.push(parseField());
+      if (text[i] === ',') i++;
+    }
+    // skip \r\n or \n
+    if (text[i] === '\r') i++;
+    if (text[i] === '\n') i++;
+    return fields;
+  }
+
+  parseLine(); // skip header row
+  while (i < len) {
+    const fields = parseLine();
+    if (fields.length >= 2 && fields[0]) {
+      results.push({
+        id: fields[0],
+        content: fields[1] || '',
+        updated: parseInt(fields[2]) || Date.now()
+      });
+    }
+  }
+  return results;
+}
+
 async function importCSV(e) {
   const file = e.target.files[0];
   if (!file) return;
-  const text = await file.text();
-  const lines = text.split('\n').slice(1); // skip header
-  const notes = lines.map(line => {
-    const match = line.match(/^"([^"]+)","([\s\S]*?)","?(\d*)"?$/);
-    if (!match) return null;
-    return { id: match[1], content: match[2].replace(/""/g, '"'), updated: parseInt(match[3]) || Date.now() };
-  }).filter(Boolean);
-  await importNotes(notes);
-  alert(`Imported ${notes.length} notes successfully!`);
-  e.target.value = '';
-  render();
+  try {
+    const text = await file.text();
+    const notes = parseCSV(text).filter(n => n.id && n.content.trim());
+    if (notes.length === 0) {
+      alert('No notes found in this file. Make sure it was exported from Scripture Notes.');
+      e.target.value = '';
+      return;
+    }
+    await importNotes(notes);
+    alert(`✓ Imported ${notes.length} note${notes.length !== 1 ? 's' : ''} successfully!`);
+    e.target.value = '';
+    state.settingsOpen = false;
+    render();
+  } catch (err) {
+    alert('Import failed — the file may be corrupted or in the wrong format.');
+    console.error('Import error:', err);
+    e.target.value = '';
+  }
 }
 
 // ── Utils ─────────────────────────────────────────────────────────────────
